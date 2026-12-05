@@ -65,6 +65,17 @@ type BillingItem = {
   plan: { name: string; priceNet: number };
 };
 
+type IssueResult = {
+  invoiceId: Id<"invoices"> | null;
+  /** True when PDF+client email ran this call (new or retry). */
+  processed: boolean;
+};
+
+type AccountingNotifyResult = {
+  sent: number;
+  to: string;
+} | null;
+
 function resolveBillingAmounts(item: BillingItem) {
   if (
     typeof item.company.monthlyAmount === "number" &&
@@ -84,10 +95,24 @@ function resolveBillingAmounts(item: BillingItem) {
   };
 }
 
+const issueResultValidator = v.object({
+  invoiceId: v.union(v.id("invoices"), v.null()),
+  processed: v.boolean(),
+});
+
+const generateWithAccountingValidator = v.object({
+  invoiceId: v.union(v.id("invoices"), v.null()),
+  processed: v.boolean(),
+  accountingSent: v.boolean(),
+  accountingTo: v.optional(v.string()),
+  accountingCount: v.optional(v.number()),
+});
+
 /**
  * Creates one monthly invoice per (company, periodKey).
  * Early generation for next month is safe: runMonthlyBilling on the 1st
  * finds the existing row by company+period and skips creating a duplicate.
+ * Does not email accounting — callers batch that into one message.
  */
 export const generateForSubscription = internalAction({
   args: {
@@ -104,8 +129,8 @@ export const generateForSubscription = internalAction({
     ),
     invoiceDescription: v.optional(v.string()),
   },
-  returns: v.union(v.id("invoices"), v.null()),
-  handler: async (ctx, args): Promise<Id<"invoices"> | null> => {
+  returns: issueResultValidator,
+  handler: async (ctx, args): Promise<IssueResult> => {
     const now = new Date();
     const key = args.periodKey ?? periodKeyFromDate(now);
 
@@ -125,14 +150,16 @@ export const generateForSubscription = internalAction({
           await ctx.runAction(internal.invoicesActions.generateAndSend, {
             invoiceId: existing._id,
           });
+          return { invoiceId: existing._id, processed: true };
         } catch (error) {
           console.error(
             `Retry generateAndSend failed for ${existing._id}:`,
             error,
           );
+          return { invoiceId: existing._id, processed: false };
         }
       }
-      return existing._id;
+      return { invoiceId: existing._id, processed: false };
     }
 
     const issuer: { invoiceSeries?: string } = await ctx.runQuery(
@@ -198,14 +225,36 @@ export const generateForSubscription = internalAction({
       invoiceId,
     });
 
-    return invoiceId;
+    return { invoiceId, processed: true };
   },
 });
+
+async function notifyAccounting(
+  ctx: {
+    runAction: (
+      ref: typeof internal.invoicesActions.sendAccountingEmail,
+      args: { invoiceIds: Id<"invoices">[] },
+    ) => Promise<{ sent: number; to: string }>;
+  },
+  invoiceIds: Id<"invoices">[],
+): Promise<AccountingNotifyResult> {
+  const ids = [...new Set(invoiceIds)].slice(0, 50);
+  if (ids.length === 0) return null;
+  try {
+    return await ctx.runAction(internal.invoicesActions.sendAccountingEmail, {
+      invoiceIds: ids,
+    });
+  } catch (error) {
+    console.error("Accounting email failed:", error);
+    return null;
+  }
+}
 
 /**
  * Generate invoice for a company using its monthlyAmount (no subscription required).
  * Pass next month's periodKey to bill early; automatic billing on the 1st will
  * skip that company for that period, then resume the month after.
+ * Newly issued invoices are emailed to accounting automatically.
  */
 export const generateForCompany = action({
   args: {
@@ -213,8 +262,17 @@ export const generateForCompany = action({
     companyId: v.id("companies"),
     periodKey: v.optional(v.string()),
   },
-  returns: v.union(v.id("invoices"), v.null()),
-  handler: async (ctx, args): Promise<Id<"invoices"> | null> => {
+  returns: generateWithAccountingValidator,
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{
+    invoiceId: Id<"invoices"> | null;
+    processed: boolean;
+    accountingSent: boolean;
+    accountingTo?: string;
+    accountingCount?: number;
+  }> => {
     await requireAdminSession(args.sessionToken);
     const company = await ctx.runQuery(internal.companies.getInternal, {
       id: args.companyId,
@@ -230,7 +288,7 @@ export const generateForCompany = action({
     const periodKey = args.periodKey ?? periodKeyFromDate(new Date());
     assertAllowedBillingPeriod(periodKey);
 
-    return await ctx.runAction(
+    const result: IssueResult = await ctx.runAction(
       internal.invoicesBilling.generateForSubscription,
       {
         companyId: args.companyId,
@@ -244,15 +302,121 @@ export const generateForCompany = action({
           "Prestare servicii conform contract",
       },
     );
+
+    if (result.processed && result.invoiceId) {
+      const accounting = await notifyAccounting(ctx, [result.invoiceId]);
+      return {
+        invoiceId: result.invoiceId,
+        processed: true,
+        accountingSent: !!accounting,
+        accountingTo: accounting?.to,
+        accountingCount: accounting?.sent,
+      };
+    }
+
+    return {
+      invoiceId: result.invoiceId,
+      processed: false,
+      accountingSent: false,
+    };
+  },
+});
+
+/**
+ * Generate all pending monthly invoices for a period, then send every new
+ * PDF to accounting in a single email.
+ */
+export const generateAllPending = action({
+  args: {
+    sessionToken: v.string(),
+    periodKey: v.optional(v.string()),
+  },
+  returns: v.object({
+    generated: v.number(),
+    accountingSent: v.boolean(),
+    accountingTo: v.optional(v.string()),
+    accountingCount: v.optional(v.number()),
+  }),
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{
+    generated: number;
+    accountingSent: boolean;
+    accountingTo?: string;
+    accountingCount?: number;
+  }> => {
+    await requireAdminSession(args.sessionToken);
+    const periodKey = args.periodKey ?? periodKeyFromDate(new Date());
+    assertAllowedBillingPeriod(periodKey);
+
+    const companies: Array<{
+      _id: Id<"companies">;
+      monthlyAmount?: number;
+      vatMode?: VatMode;
+      invoiceDescription?: string;
+    }> = await ctx.runQuery(internal.companies.listActiveInternal, {});
+
+    const issuedIds: Id<"invoices">[] = [];
+    let generated = 0;
+
+    for (const company of companies) {
+      if (!company.monthlyAmount || company.monthlyAmount <= 0) continue;
+      try {
+        const existing = await ctx.runQuery(
+          internal.invoices.findByCompanyPeriod,
+          { companyId: company._id, periodKey },
+        );
+        if (existing?.pdfStorageId) continue;
+
+        const result: IssueResult = await ctx.runAction(
+          internal.invoicesBilling.generateForSubscription,
+          {
+            companyId: company._id,
+            planName: "Mentenanță",
+            priceNet: company.monthlyAmount,
+            periodKey,
+            monthlyAmount: company.monthlyAmount,
+            vatMode: company.vatMode ?? "excluded",
+            invoiceDescription:
+              company.invoiceDescription?.trim() ||
+              "Prestare servicii conform contract",
+          },
+        );
+        if (result.processed && result.invoiceId) {
+          generated += 1;
+          issuedIds.push(result.invoiceId);
+        }
+      } catch (error) {
+        console.error(
+          `Bulk monthly billing failed for company ${company._id}:`,
+          error,
+        );
+      }
+    }
+
+    const accounting = await notifyAccounting(ctx, issuedIds);
+    return {
+      generated,
+      accountingSent: !!accounting,
+      accountingTo: accounting?.to,
+      accountingCount: accounting?.sent,
+    };
   },
 });
 
 export const runMonthlyBilling = internalAction({
   args: {},
-  returns: v.object({ generated: v.number() }),
-  handler: async (ctx): Promise<{ generated: number }> => {
+  returns: v.object({
+    generated: v.number(),
+    accountingSent: v.boolean(),
+  }),
+  handler: async (
+    ctx,
+  ): Promise<{ generated: number; accountingSent: boolean }> => {
     const key = periodKeyFromDate(new Date());
     let generated = 0;
+    const issuedIds: Id<"invoices">[] = [];
 
     // 1) Companies with explicit monthly amount (primary billing path)
     const companies: Array<{
@@ -279,7 +443,7 @@ export const runMonthlyBilling = internalAction({
           continue;
         }
 
-        const id = await ctx.runAction(
+        const result: IssueResult = await ctx.runAction(
           internal.invoicesBilling.generateForSubscription,
           {
             companyId: company._id,
@@ -293,9 +457,12 @@ export const runMonthlyBilling = internalAction({
               "Prestare servicii conform contract",
           },
         );
-        if (id) {
-          generated += 1;
+        if (result.invoiceId) {
           billed.add(company._id);
+        }
+        if (result.processed && result.invoiceId) {
+          generated += 1;
+          issuedIds.push(result.invoiceId);
         }
       } catch (error) {
         console.error(
@@ -328,7 +495,7 @@ export const runMonthlyBilling = internalAction({
         }
 
         const amounts = resolveBillingAmounts(item);
-        const id = await ctx.runAction(
+        const result: IssueResult = await ctx.runAction(
           internal.invoicesBilling.generateForSubscription,
           {
             companyId: item.company._id,
@@ -341,7 +508,10 @@ export const runMonthlyBilling = internalAction({
               `Prestare servicii mentenanță ZeroBug — ${item.plan.name}`,
           },
         );
-        if (id) generated += 1;
+        if (result.processed && result.invoiceId) {
+          generated += 1;
+          issuedIds.push(result.invoiceId);
+        }
       } catch (error) {
         console.error(
           `Monthly billing failed for subscription ${item.subscription._id}:`,
@@ -349,7 +519,9 @@ export const runMonthlyBilling = internalAction({
         );
       }
     }
-    return { generated };
+
+    const accounting = await notifyAccounting(ctx, issuedIds);
+    return { generated, accountingSent: !!accounting };
   },
 });
 
@@ -358,8 +530,17 @@ export const generateManual = action({
     sessionToken: v.string(),
     subscriptionId: v.id("subscriptions"),
   },
-  returns: v.union(v.id("invoices"), v.null()),
-  handler: async (ctx, args): Promise<Id<"invoices"> | null> => {
+  returns: generateWithAccountingValidator,
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{
+    invoiceId: Id<"invoices"> | null;
+    processed: boolean;
+    accountingSent: boolean;
+    accountingTo?: string;
+    accountingCount?: number;
+  }> => {
     await requireAdminSession(args.sessionToken);
     const items: BillingItem[] = await ctx.runQuery(
       internal.subscriptions.getActiveForBilling,
@@ -369,7 +550,7 @@ export const generateManual = action({
     if (!item) throw new Error("Subscription not found or inactive");
     const amounts = resolveBillingAmounts(item);
     const key = periodKeyFromDate(new Date());
-    return await ctx.runAction(
+    const result: IssueResult = await ctx.runAction(
       internal.invoicesBilling.generateForSubscription,
       {
         companyId: item.company._id,
@@ -384,6 +565,23 @@ export const generateManual = action({
         periodKey: key,
       },
     );
+
+    if (result.processed && result.invoiceId) {
+      const accounting = await notifyAccounting(ctx, [result.invoiceId]);
+      return {
+        invoiceId: result.invoiceId,
+        processed: true,
+        accountingSent: !!accounting,
+        accountingTo: accounting?.to,
+        accountingCount: accounting?.sent,
+      };
+    }
+
+    return {
+      invoiceId: result.invoiceId,
+      processed: false,
+      accountingSent: false,
+    };
   },
 });
 
@@ -411,8 +609,17 @@ export const generateOneOff = action({
     vatMode: v.union(v.literal("excluded"), v.literal("included")),
     description: v.string(),
   },
-  returns: v.id("invoices"),
-  handler: async (ctx, args): Promise<Id<"invoices">> => {
+  returns: generateWithAccountingValidator,
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{
+    invoiceId: Id<"invoices"> | null;
+    processed: boolean;
+    accountingSent: boolean;
+    accountingTo?: string;
+    accountingCount?: number;
+  }> => {
     await requireAdminSession(args.sessionToken);
 
     if (!Number.isFinite(args.amount) || args.amount <= 0) {
@@ -506,6 +713,13 @@ export const generateOneOff = action({
       invoiceId,
     });
 
-    return invoiceId;
+    const accounting = await notifyAccounting(ctx, [invoiceId]);
+    return {
+      invoiceId,
+      processed: true,
+      accountingSent: !!accounting,
+      accountingTo: accounting?.to,
+      accountingCount: accounting?.sent,
+    };
   },
 });

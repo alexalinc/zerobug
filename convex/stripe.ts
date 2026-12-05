@@ -178,7 +178,7 @@ export const handleWebhookEvent = internalAction({
             internal.companies.getInternal,
             { id: result.companyId },
           );
-          await ctx.runAction(
+          const issued = await ctx.runAction(
             internal.invoicesBilling.generateForSubscription,
             {
               companyId: result.companyId,
@@ -191,6 +191,19 @@ export const handleWebhookEvent = internalAction({
               invoiceDescription: companyDoc?.invoiceDescription,
             },
           );
+          if (issued.processed && issued.invoiceId) {
+            try {
+              await ctx.runAction(
+                internal.invoicesActions.sendAccountingEmail,
+                { invoiceIds: [issued.invoiceId] },
+              );
+            } catch (error) {
+              console.error(
+                "Accounting email failed after Stripe invoice:",
+                error,
+              );
+            }
+          }
         }
         return null;
       }

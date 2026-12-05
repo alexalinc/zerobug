@@ -320,20 +320,9 @@ export const sendEmailOnly = internalAction({
       return null;
     }
 
-    const issuer: { accountingEmail?: string } | null = await ctx.runQuery(
-      internal.settings.getIssuerInternal,
-      {},
-    );
-    const accountingEmail =
-      (typeof issuer?.accountingEmail === "string" &&
-        issuer.accountingEmail.trim()) ||
-      "alexalincatrinoiu@gmail.com";
+    // Client-only: accounting receives a dedicated batch email with all PDFs
+    // (see invoicesBilling.notifyAccounting / sendAccountingEmail).
     const to = invoice.company.email.trim();
-    const bcc =
-      accountingEmail &&
-      accountingEmail.toLowerCase() !== to.toLowerCase()
-        ? accountingEmail
-        : undefined;
 
     try {
       const resend = new Resend(apiKey);
@@ -351,13 +340,11 @@ export const sendEmailOnly = internalAction({
         invoiceId: args.invoiceId,
         from,
         to,
-        bcc,
       });
 
       const { data, error } = await resend.emails.send({
         from,
         to,
-        ...(bcc ? { bcc } : {}),
         subject: `Factura ${invoice.number} — ZeroBug`,
         html: `
           <p>Bună ziua,</p>
@@ -384,7 +371,7 @@ export const sendEmailOnly = internalAction({
         return null;
       }
 
-      console.log("Invoice email sent", { id: data?.id, from, bcc });
+      console.log("Invoice email sent", { id: data?.id, from });
       await ctx.runMutation(internal.invoices.markEmail, {
         invoiceId: args.invoiceId,
         emailStatus: "sent",

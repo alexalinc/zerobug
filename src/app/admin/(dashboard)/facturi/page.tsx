@@ -183,6 +183,9 @@ export default function FacturiPage() {
   const generateForCompany = useAction(
     api.invoicesBilling.generateForCompany,
   );
+  const generateAllPending = useAction(
+    api.invoicesBilling.generateAllPending,
+  );
   const generateOneOff = useAction(api.invoicesBilling.generateOneOff);
   const resend = useAction(api.invoices.resendEmail);
   const regeneratePdf = useAction(api.invoices.regeneratePdf);
@@ -199,6 +202,7 @@ export default function FacturiPage() {
   const [clientSearch, setClientSearch] = useState("");
   const isNextMonthBilling = billingPeriodKey === upcomingPeriodKey;
   const [busyId, setBusyId] = useState<Id<"companies"> | null>(null);
+  const [generatingAll, setGeneratingAll] = useState(false);
   const [oneOffBusy, setOneOffBusy] = useState(false);
   const [sendingId, setSendingId] = useState<Id<"invoices"> | null>(null);
   const [accountingId, setAccountingId] =
@@ -296,10 +300,25 @@ export default function FacturiPage() {
     setSelected(new Set(selectableIds));
   }
 
-  function successGenerateMessage() {
-    return isNextMonthBilling
+  function accountingSuffix(result: {
+    processed?: boolean;
+    accountingSent?: boolean;
+    accountingTo?: string;
+    accountingCount?: number;
+  }) {
+    if (!result.processed) return "";
+    if (result.accountingSent && result.accountingTo) {
+      const n = result.accountingCount ?? 1;
+      return ` Trimisă la contabilitate (${result.accountingTo}): ${n} factură(i).`;
+    }
+    return " Factura e creată; trimiterea către contabilitate a eșuat — poți reîncerca din listă.";
+  }
+
+  function successGenerateMessage(accountingNote = "") {
+    const base = isNextMonthBilling
       ? `Factură generată pentru ${periodLabel(billingPeriodKey)}. Pe 1 ale lunii nu se mai emite automat pentru acest client — ciclul continuă luna următoare.`
       : `Factură generată pentru ${periodLabel(billingPeriodKey)}.`;
+    return `${base}${accountingNote}`;
   }
 
   async function onGenerate(companyId: Id<"companies">) {
@@ -307,12 +326,12 @@ export default function FacturiPage() {
     setBusyId(companyId);
     setError(null);
     try {
-      await generateForCompany({
+      const result = await generateForCompany({
         sessionToken: token,
         companyId,
         periodKey: billingPeriodKey,
       });
-      setError(successGenerateMessage());
+      setError(successGenerateMessage(accountingSuffix(result)));
     } catch (e) {
       const message = e instanceof Error ? e.message : "Generarea a eșuat";
       // Long PDF/email actions can outlive the browser↔Convex websocket;
@@ -326,6 +345,46 @@ export default function FacturiPage() {
       }
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function onGenerateAll() {
+    if (!token) return;
+    const pending =
+      (manualList ?? []).filter((row) => !row.alreadyGenerated).length;
+    if (pending === 0) {
+      setError("Nu există firme de generat pentru perioada selectată.");
+      return;
+    }
+    setGeneratingAll(true);
+    setError(null);
+    try {
+      const result = await generateAllPending({
+        sessionToken: token,
+        periodKey: billingPeriodKey,
+      });
+      if (result.generated === 0) {
+        setError("Nicio factură nouă — toate erau deja generate.");
+      } else if (result.accountingSent && result.accountingTo) {
+        setError(
+          `Generate ${result.generated} facturi pentru ${periodLabel(billingPeriodKey)}. Trimise la contabilitate (${result.accountingTo}): ${result.accountingCount ?? result.generated} factură(i) într-un singur email.`,
+        );
+      } else {
+        setError(
+          `Generate ${result.generated} facturi pentru ${periodLabel(billingPeriodKey)}. Trimiterea către contabilitate a eșuat — selectează-le din listă și reîncearcă.`,
+        );
+      }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Generarea a eșuat";
+      if (/connection lost while action was in flight/i.test(message)) {
+        setError(
+          `Generarea în masă rulează pe server. Conexiunea s-a întrerupt — verifică lista și statusul „La contabilitate”.`,
+        );
+      } else {
+        setError(message);
+      }
+    } finally {
+      setGeneratingAll(false);
     }
   }
 
@@ -379,7 +438,7 @@ export default function FacturiPage() {
     setOneOffBusy(true);
     setError(null);
     try {
-      await generateOneOff({
+      const result = await generateOneOff({
         sessionToken: token,
         amount,
         vatMode: oneOffVatMode,
@@ -398,7 +457,9 @@ export default function FacturiPage() {
               saveClient: oneOffSaveClient,
             }),
       });
-      setError("Factură manuală generată și trimisă.");
+      setError(
+        `Factură manuală generată și trimisă clientului.${accountingSuffix(result)}`,
+      );
       resetOneOffForm();
     } catch (err) {
       const message =
@@ -512,7 +573,10 @@ export default function FacturiPage() {
     error?.startsWith("Trimis la contabilitate") ||
     error?.startsWith("Factură manuală generată") ||
     error?.startsWith("Factură unică generată") ||
-    error?.startsWith("Factură generată pentru");
+    error?.startsWith("Factură generată pentru") ||
+    error?.startsWith("Generate ") ||
+    error?.startsWith("Nicio factură nouă") ||
+    error?.startsWith("Generarea în masă");
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -537,8 +601,8 @@ export default function FacturiPage() {
               Facturi
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-              Emisiune lunară pe 1, PDF-uri și trimitere către client sau
-              contabilitate — într-un singur loc.
+              Emisiune lunară pe 1, PDF-uri către client și pachet automat
+              către contabilitate — într-un singur email.
             </p>
             <p className="mt-3 text-xs text-zinc-500">
               Perioada curentă ·{" "}
@@ -668,42 +732,77 @@ export default function FacturiPage() {
 
           {generateTab === "monthly" ? (
             <div className="space-y-4 px-2 pb-4 md:px-3">
-              <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-black/20 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-[0.12em] text-zinc-500">
-                    Perioada facturii
-                  </p>
-                  <p className="mt-1 text-sm text-zinc-300">
-                    {isNextMonthBilling
-                      ? "Emisi acum pentru luna următoare — pe 1 nu se mai generează automat pentru clienții facturați aici."
-                      : "Emisi pentru luna curentă (aceeași perioadă ca facturarea automată pe 1)."}
-                  </p>
+              <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-black/20 px-4 py-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-[0.12em] text-zinc-500">
+                      Perioada facturii
+                    </p>
+                    <p className="mt-1 text-sm text-zinc-300">
+                      {isNextMonthBilling
+                        ? "Emisi acum pentru luna următoare — pe 1 nu se mai generează automat pentru clienții facturați aici."
+                        : "Emisi pentru luna curentă (aceeași perioadă ca facturarea automată pe 1)."}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      La generare (una sau toate), PDF-urile se trimit automat
+                      la contabilitate într-un singur email.
+                    </p>
+                  </div>
+                  <div className="flex rounded-xl border border-white/10 bg-black/30 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setBillingPeriodKey(periodKey)}
+                      className={cn(
+                        "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                        !isNextMonthBilling
+                          ? "bg-white/10 text-white"
+                          : "text-zinc-500 hover:text-zinc-300",
+                      )}
+                    >
+                      Luna curentă · {periodLabel(periodKey)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBillingPeriodKey(upcomingPeriodKey)}
+                      className={cn(
+                        "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                        isNextMonthBilling
+                          ? "bg-white/10 text-white"
+                          : "text-zinc-500 hover:text-zinc-300",
+                      )}
+                    >
+                      Luna următoare · {periodLabel(upcomingPeriodKey)}
+                    </button>
+                  </div>
                 </div>
-                <div className="flex rounded-xl border border-white/10 bg-black/30 p-1">
-                  <button
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                  <p className="text-xs text-zinc-500">
+                    {
+                      (manualList ?? []).filter((r) => !r.alreadyGenerated)
+                        .length
+                    }{" "}
+                    firme rămase de generat
+                  </p>
+                  <Button
                     type="button"
-                    onClick={() => setBillingPeriodKey(periodKey)}
-                    className={cn(
-                      "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-                      !isNextMonthBilling
-                        ? "bg-white/10 text-white"
-                        : "text-zinc-500 hover:text-zinc-300",
-                    )}
+                    size="sm"
+                    className="gap-1.5"
+                    disabled={
+                      generatingAll ||
+                      busyId !== null ||
+                      (manualList ?? []).every((r) => r.alreadyGenerated)
+                    }
+                    onClick={() => void onGenerateAll()}
                   >
-                    Luna curentă · {periodLabel(periodKey)}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillingPeriodKey(upcomingPeriodKey)}
-                    className={cn(
-                      "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-                      isNextMonthBilling
-                        ? "bg-white/10 text-white"
-                        : "text-zinc-500 hover:text-zinc-300",
+                    {generatingAll ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Calculator className="size-3.5" />
                     )}
-                  >
-                    Luna următoare · {periodLabel(upcomingPeriodKey)}
-                  </button>
+                    {generatingAll
+                      ? "Se generează toate…"
+                      : "Generează toate + contabilitate"}
+                  </Button>
                 </div>
               </div>
 
