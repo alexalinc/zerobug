@@ -3,10 +3,12 @@ import { internal } from "./_generated/api";
 
 const crons = cronJobs();
 
-// 1st of each month at 06:00 UTC (~08:00 / 09:00 Bucharest)
+// Mon–Thu at 09:00 and 10:00 UTC so one tick lands on 12:00 Europe/Bucharest
+// (EET = UTC+2 → 10:00 UTC; EEST = UTC+3 → 09:00 UTC).
+// runMonthlyBilling itself gates: first Mon–Thu of the month, hour 12 Bucharest.
 crons.cron(
   "monthly invoices",
-  "0 6 1 * *",
+  "0 9,10 * * 1-4",
   internal.invoicesBilling.runMonthlyBilling,
   {},
 );

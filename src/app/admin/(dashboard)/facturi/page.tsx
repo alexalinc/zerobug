@@ -316,7 +316,7 @@ export default function FacturiPage() {
 
   function successGenerateMessage(accountingNote = "") {
     const base = isNextMonthBilling
-      ? `Factură generată pentru ${periodLabel(billingPeriodKey)}. Pe 1 ale lunii nu se mai emite automat pentru acest client — ciclul continuă luna următoare.`
+      ? `Factură generată pentru ${periodLabel(billingPeriodKey)}. Cronul de la începutul lunii nu mai emite automat pentru acest client — ciclul continuă luna următoare.`
       : `Factură generată pentru ${periodLabel(billingPeriodKey)}.`;
     return `${base}${accountingNote}`;
   }
@@ -601,8 +601,8 @@ export default function FacturiPage() {
               Facturi
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-              Emisiune lunară pe 1, PDF-uri către client și pachet automat
-              către contabilitate — într-un singur email.
+              Emisiune automată Luni–Joi la început de lună, ora 12
+              (România), PDF-uri către client și pachet la contabilitate.
             </p>
             <p className="mt-3 text-xs text-zinc-500">
               Perioada curentă ·{" "}
@@ -740,8 +740,8 @@ export default function FacturiPage() {
                     </p>
                     <p className="mt-1 text-sm text-zinc-300">
                       {isNextMonthBilling
-                        ? "Emisi acum pentru luna următoare — pe 1 nu se mai generează automat pentru clienții facturați aici."
-                        : "Emisi pentru luna curentă (aceeași perioadă ca facturarea automată pe 1)."}
+                        ? "Emisi acum pentru luna următoare — cronul de la începutul lunii nu mai generează automat pentru clienții facturați aici."
+                        : "Emisi pentru luna curentă (aceeași perioadă ca facturarea automată Luni–Joi, ora 12)."}
                     </p>
                     <p className="mt-1 text-xs text-zinc-500">
                       La generare (una sau toate), PDF-urile se trimit automat

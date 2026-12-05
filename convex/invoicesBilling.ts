@@ -51,6 +51,73 @@ function assertAllowedBillingPeriod(periodKey: string) {
   }
 }
 
+type BucharestParts = {
+  year: number;
+  month: number; // 1–12
+  day: number;
+  hour: number;
+  weekday: number; // 1=Mon … 7=Sun (ISO)
+};
+
+/** Calendar parts in Europe/Bucharest (handles EET/EEST). */
+function bucharestParts(date = new Date()): BucharestParts {
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Bucharest",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+    weekday: "short",
+  });
+  const map = Object.fromEntries(
+    fmt.formatToParts(date).map((p) => [p.type, p.value]),
+  );
+  const weekdayMap: Record<string, number> = {
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+    Sun: 7,
+  };
+  return {
+    year: Number(map.year),
+    month: Number(map.month),
+    day: Number(map.day),
+    hour: Number(map.hour),
+    weekday: weekdayMap[map.weekday ?? ""] ?? 0,
+  };
+}
+
+/** Weekday (1=Mon…7=Sun) for a Bucharest civil calendar date. */
+function bucharestWeekday(year: number, month: number, day: number): number {
+  // 10:00 UTC is always the same Bucharest calendar day (12:00 or 13:00).
+  const utc = Date.parse(
+    `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T10:00:00Z`,
+  );
+  return bucharestParts(new Date(utc)).weekday;
+}
+
+/**
+ * Automatic billing window: noon (12:00) Bucharest on the first
+ * Monday–Thursday of the calendar month.
+ */
+function isScheduledMonthlyBillingSlot(date = new Date()): boolean {
+  const parts = bucharestParts(date);
+  if (parts.hour !== 12) return false;
+  if (parts.weekday < 1 || parts.weekday > 4) return false;
+
+  let firstBillingDay = 1;
+  while (firstBillingDay <= 7) {
+    const wd = bucharestWeekday(parts.year, parts.month, firstBillingDay);
+    if (wd >= 1 && wd <= 4) break;
+    firstBillingDay += 1;
+  }
+  return parts.day === firstBillingDay;
+}
+
 type BillingCompany = {
   _id: Id<"companies">;
   name: string;
@@ -410,11 +477,23 @@ export const runMonthlyBilling = internalAction({
   returns: v.object({
     generated: v.number(),
     accountingSent: v.boolean(),
+    skipped: v.optional(v.boolean()),
   }),
   handler: async (
     ctx,
-  ): Promise<{ generated: number; accountingSent: boolean }> => {
-    const key = periodKeyFromDate(new Date());
+  ): Promise<{
+    generated: number;
+    accountingSent: boolean;
+    skipped?: boolean;
+  }> => {
+    // Cron fires Mon–Thu at 09/10 UTC; only the 12:00 Bucharest tick on the
+    // first Mon–Thu of the month actually bills + emails accounting.
+    if (!isScheduledMonthlyBillingSlot()) {
+      return { generated: 0, accountingSent: false, skipped: true };
+    }
+
+    const bucharest = bucharestParts();
+    const key = `${bucharest.year}-${String(bucharest.month).padStart(2, "0")}`;
     let generated = 0;
     const issuedIds: Id<"invoices">[] = [];
 
