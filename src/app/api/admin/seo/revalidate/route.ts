@@ -22,6 +22,7 @@ function revalidateSeoPaths() {
   revalidatePath("/llms.txt");
   revalidatePath("/servicii");
   revalidatePath("/servicii/oras");
+  revalidatePath("/portofoliu");
 }
 
 function seoResult() {

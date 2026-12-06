@@ -44,6 +44,10 @@ ZeroBug construiește și întreține produse digitale pentru companii — de la
 
 {{CITY_LINKS}}
 
+## Case studies
+
+{{CASE_STUDY_LINKS}}
+
 ## Contact
 
 - Email: contact@zerobug.ro

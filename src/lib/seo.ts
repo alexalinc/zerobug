@@ -198,5 +198,5 @@ export function renderLlmsTxt(
   );
 }
 
-/** Seconds in one week — used by Next.js sitemap revalidate */
+/** Seconds in one week — sitemap / robots / llms + Vercel cron (luni 03:00 UTC) */
 export const SITEMAP_REVALIDATE_SECONDS = 60 * 60 * 24 * 7;
