@@ -7,7 +7,8 @@ import {
   renderRobotsTxt,
 } from "@/lib/seo";
 
-export const revalidate = 3600;
+/** Align with weekly Vercel cron + sitemap (7 days). */
+export const revalidate = 604800;
 
 async function loadRobotsTemplate(): Promise<string> {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL;
@@ -26,7 +27,7 @@ export async function GET() {
   return new NextResponse(body, {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, s-maxage=3600",
+      "Cache-Control": "public, max-age=604800, s-maxage=604800",
     },
   });
 }

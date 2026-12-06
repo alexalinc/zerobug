@@ -147,17 +147,17 @@ export default function SeoAdminPage() {
         <SeoLinkCard
           title="sitemap.xml"
           href={`${siteUrl}/sitemap.xml`}
-          hint={`${entries.length} URL-uri · weekly cron`}
+          hint={`${entries.length} URL-uri · cron luni 03:00 UTC`}
         />
         <SeoLinkCard
           title="robots.txt"
           href={`${siteUrl}/robots.txt`}
-          hint="Editabil mai jos"
+          hint="Editabil · revalidate săptămânal"
         />
         <SeoLinkCard
           title="llms.txt"
           href={`${siteUrl}/llms.txt`}
-          hint="Pentru crawlere / LLM"
+          hint="Crawlere / LLM · revalidate săptămânal"
         />
       </div>
 
@@ -167,9 +167,9 @@ export default function SeoAdminPage() {
             <p className="text-sm font-medium text-white">Sitemap</p>
             <p className="mt-1 text-xs text-zinc-500">
               Ultima regenerare: {lastGen}. Butonul de mai sus rescrie robots.txt
-              și llms.txt din catalogul live (categorii, intent, orașe, spoke-uri)
-              și invalidează cache-ul pentru sitemap / robots / llms. Cron: luni
-              03:00 UTC.
+              și llms.txt din catalogul live (categorii, intent, orașe, spokes,
+              case studies) și invalidează cache-ul pentru sitemap / robots /
+              llms. Cron automat: luni 03:00 UTC (toate trei).
             </p>
           </div>
         </div>
