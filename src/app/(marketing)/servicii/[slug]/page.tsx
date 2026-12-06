@@ -7,6 +7,7 @@ import {
   getServicePagesByCategory,
 } from "@/lib/service-pages";
 import { INTENT_PAGES, getIntentPage } from "@/lib/intent-pages";
+import { getIntentsForCategory, intentHref } from "@/lib/seo-links";
 import { IntentLandingTemplate } from "@/components/intent-landing-template";
 import { ServiceQuoteConfigurator } from "@/components/service-quote-configurator";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
@@ -66,7 +67,8 @@ export default async function ServiceCategoryOrIntentPage({ params }: Props) {
   const others = SERVICE_CATEGORIES.filter((c) => c.slug !== slug);
   const path = `/servicii/${cat.slug}`;
   const spokes = getServicePagesByCategory(cat.slug);
-  const sampleCities = CITIES.slice(0, 6);
+  const relatedIntents = getIntentsForCategory(cat.slug);
+  const sampleCities = CITIES;
 
   return (
     <main className="bg-zinc-950 text-white">
@@ -146,6 +148,48 @@ export default async function ServiceCategoryOrIntentPage({ params }: Props) {
       </div>
 
       <div className="mx-auto max-w-6xl px-6 py-10 md:py-12">
+        {relatedIntents.length > 0 ? (
+          <section className="mb-12">
+            <h2 className="text-xl font-semibold tracking-tight md:text-2xl">
+              Pagini populare din {cat.shortTitle}
+            </h2>
+            <p className="mt-2 text-sm text-zinc-400">
+              Intent comercial — pornire rapidă înainte de oferta detaliată.
+            </p>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              {relatedIntents.map((intent) => (
+                <Link
+                  key={intent.slug}
+                  href={intentHref(intent.slug)}
+                  className="rounded-2xl border border-white/10 bg-zinc-900/40 px-4 py-3 text-sm text-zinc-300 transition-colors hover:border-[color:var(--brand)]/40 hover:text-white"
+                >
+                  {intent.name} →
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <section className="mb-12">
+          <h2 className="text-xl font-semibold tracking-tight md:text-2xl">
+            Toate serviciile din {cat.title}
+          </h2>
+          <p className="mt-2 text-sm text-zinc-400">
+            {spokes.length} pagini detaliate — alege serviciul și cere ofertă.
+          </p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {spokes.map((spoke) => (
+              <Link
+                key={spoke.slug}
+                href={getServiceHref(spoke)}
+                className="rounded-2xl border border-white/10 bg-zinc-900/40 px-4 py-3 text-sm text-zinc-300 transition-colors hover:border-[color:var(--brand)]/40 hover:text-white"
+              >
+                {spoke.name}
+              </Link>
+            ))}
+          </div>
+        </section>
+
         <div id="oferta" className="scroll-mt-24">
           <ServiceQuoteConfigurator
             categorySlug={cat.slug}
@@ -156,9 +200,9 @@ export default async function ServiceCategoryOrIntentPage({ params }: Props) {
         </div>
 
         <div className="mt-12 border-t border-white/10 pt-8">
-          <h3 className="text-sm font-medium text-zinc-400">
+          <h2 className="text-sm font-medium text-zinc-400">
             Disponibil și pe oraș
-          </h3>
+          </h2>
           <div className="mt-4 flex flex-wrap gap-2">
             {sampleCities.map((c) => (
               <Link
@@ -173,16 +217,16 @@ export default async function ServiceCategoryOrIntentPage({ params }: Props) {
               href="/servicii/oras"
               className="rounded-full border border-white/10 px-3.5 py-1.5 text-sm text-[color:var(--brand)]"
             >
-              Toate →
+              Index orașe →
             </Link>
           </div>
         </div>
 
         {others.length > 0 && (
           <div className="mt-12 border-t border-white/10 pt-8">
-            <h3 className="text-sm font-medium text-zinc-400">
+            <h2 className="text-sm font-medium text-zinc-400">
               Alte categorii
-            </h3>
+            </h2>
             <div className="mt-4 flex flex-wrap gap-2">
               {others.map((o) => (
                 <Link

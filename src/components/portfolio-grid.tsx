@@ -17,11 +17,9 @@ export function PortfolioGrid({
   return (
     <div className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", className)}>
       {items.map((item) => (
-        <a
+        <Link
           key={item.slug}
-          href={item.url}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={`/portofoliu/${item.slug}`}
           className={cn(
             "group relative flex min-h-[320px] flex-col overflow-hidden rounded-3xl border border-white/[0.08]",
             "bg-zinc-900/80 transition-all duration-300",
@@ -69,7 +67,7 @@ export function PortfolioGrid({
               </ul>
             </div>
           </div>
-        </a>
+        </Link>
       ))}
     </div>
   );

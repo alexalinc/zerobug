@@ -3,6 +3,7 @@ import { ALL_SERVICE_PAGES, getServiceHref } from "@/lib/service-pages";
 import { CITIES, cityHubPath } from "@/lib/cities";
 import { ALL_LOCAL_PAGES } from "@/lib/local-pages";
 import { INTENT_PAGES } from "@/lib/intent-pages";
+import { PORTFOLIO_ITEMS } from "@/lib/portfolio";
 
 export function getSiteUrl() {
   const fromEnv = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
@@ -77,6 +78,12 @@ export function getSitemapEntries(): SitemapEntry[] {
     changeFrequency: "monthly" as const,
   }));
 
+  const caseStudies: SitemapEntry[] = PORTFOLIO_ITEMS.map((p) => ({
+    path: `/portofoliu/${p.slug}`,
+    priority: 0.7,
+    changeFrequency: "monthly" as const,
+  }));
+
   return [
     ...staticPages,
     ...categoryPages,
@@ -84,6 +91,7 @@ export function getSitemapEntries(): SitemapEntry[] {
     ...serviceSpokes,
     ...cityHubs,
     ...localSpokes,
+    ...caseStudies,
   ];
 }
 
@@ -129,6 +137,10 @@ ZeroBug construiește și întreține produse digitale pentru companii — de la
 
 {{CITY_LINKS}}
 
+## Case studies
+
+{{CASE_STUDY_LINKS}}
+
 ## Contact
 
 - Email: contact@zerobug.ro
@@ -166,9 +178,13 @@ export function renderLlmsTxt(
     (p) => `- ${p.name}: ${siteUrl}/servicii/${p.slug}`,
   ).join("\n");
 
-  const cityLinks = CITIES.slice(0, 8)
-    .map((c) => `- ${c.name}: ${siteUrl}${cityHubPath(c.slug)}`)
-    .join("\n");
+  const cityLinks = CITIES.map(
+    (c) => `- ${c.name}: ${siteUrl}${cityHubPath(c.slug)}`,
+  ).join("\n");
+
+  const caseStudyLinks = PORTFOLIO_ITEMS.map(
+    (p) => `- ${p.title}: ${siteUrl}/portofoliu/${p.slug}`,
+  ).join("\n");
 
   return (
     template
@@ -177,6 +193,7 @@ export function renderLlmsTxt(
       .replaceAll("{{SERVICE_SPOKE_LINKS}}", spokeLinks)
       .replaceAll("{{INTENT_LINKS}}", intentLinks)
       .replaceAll("{{CITY_LINKS}}", cityLinks)
+      .replaceAll("{{CASE_STUDY_LINKS}}", caseStudyLinks)
       .trim() + "\n"
   );
 }
