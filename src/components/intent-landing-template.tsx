@@ -3,6 +3,7 @@ import Image from "next/image";
 import { CITIES, cityHubPath, cityServicePath } from "@/lib/cities";
 import type { IntentPage } from "@/lib/intent-pages";
 import { getLocalKeyword } from "@/lib/local-pages";
+import { getSiblingIntents, intentHref } from "@/lib/seo-links";
 import { getCategoryBySlug } from "@/lib/services";
 import { ServiceQuoteConfigurator } from "@/components/service-quote-configurator";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
@@ -21,8 +22,9 @@ export function IntentLandingTemplate({ page }: Props) {
   const path = `/servicii/${page.slug}`;
   const image = page.image ?? "/images/logozerobug.png";
   const accent = category?.accent ?? "#22c55e";
-  const topCities = CITIES.slice(0, 8);
+  const topCities = CITIES;
   const localKw = getLocalKeyword(page.slug);
+  const siblings = getSiblingIntents(page.slug, 5);
 
   return (
     <main className="bg-zinc-950 text-white">
@@ -59,12 +61,22 @@ export function IntentLandingTemplate({ page }: Props) {
         />
         <div className="relative mx-auto grid max-w-6xl gap-10 px-6 py-10 md:grid-cols-[1.2fr_0.8fr] md:py-14">
           <div>
-            <Link
-              href="/servicii"
-              className="text-sm text-zinc-400 transition-colors hover:text-white"
-            >
-              ← Servicii
-            </Link>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-400">
+              <Link href="/servicii" className="transition-colors hover:text-white">
+                ← Servicii
+              </Link>
+              {category ? (
+                <>
+                  <span aria-hidden="true">/</span>
+                  <Link
+                    href={`/servicii/${category.slug}`}
+                    className="transition-colors hover:text-white"
+                  >
+                    {category.shortTitle}
+                  </Link>
+                </>
+              ) : null}
+            </div>
             <TextGenerateEffect
               as="h1"
               words={page.h1}
@@ -190,10 +202,29 @@ export function IntentLandingTemplate({ page }: Props) {
               href="/servicii/oras"
               className="rounded-full border border-white/10 px-3.5 py-1.5 text-sm text-[color:var(--brand)]"
             >
-              Toate orașele →
+              Index orașe →
             </Link>
           </div>
         </section>
+
+        {siblings.length > 0 ? (
+          <section>
+            <h2 className="text-xl font-semibold md:text-2xl">
+              Alte servicii populare
+            </h2>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              {siblings.map((s) => (
+                <Link
+                  key={s.slug}
+                  href={intentHref(s.slug)}
+                  className="rounded-2xl border border-white/10 bg-zinc-900/40 px-4 py-3 text-sm text-zinc-300 transition-colors hover:border-[color:var(--brand)]/40 hover:text-white"
+                >
+                  {s.name} →
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <section>
           <h2 className="text-xl font-semibold md:text-2xl">FAQ</h2>

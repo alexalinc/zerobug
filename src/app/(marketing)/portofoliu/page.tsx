@@ -5,6 +5,7 @@ import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
 import {
   JsonLd,
   breadcrumbSchema,
+  itemListSchema,
   webPageSchema,
 } from "@/components/json-ld";
 import { PAGE_SEO, pageMetadata } from "@/lib/page-seo";
@@ -21,6 +22,14 @@ export default function PortofoliuPage() {
             name: `${PAGE_SEO.portofoliu.title} · ZeroBug`,
             description: PAGE_SEO.portofoliu.description,
             type: "CollectionPage",
+          }),
+          itemListSchema({
+            name: "Portofoliu ZeroBug",
+            path: "/portofoliu",
+            items: PORTFOLIO_ITEMS.map((p) => ({
+              name: p.title,
+              path: `/portofoliu/${p.slug}`,
+            })),
           }),
           breadcrumbSchema([
             { name: "Acasă", path: "/" },
@@ -42,7 +51,7 @@ export default function PortofoliuPage() {
             duration={0.4}
           />
           <TextGenerateEffect
-            words={`${PORTFOLIO_ITEMS.length} proiecte publice selectate, plus automatizări, API-uri și soft-uri de gestiune livrate pentru magazine și echipe de produs. Apasă pe un card ca să deschizi proiectul live.`}
+            words={`${PORTFOLIO_ITEMS.length} case studies publice, plus automatizări, API-uri și soft-uri de gestiune. Deschide un proiect pentru context, soluție și servicii legate.`}
             className="mt-3 max-w-2xl text-base leading-relaxed text-zinc-400 md:text-lg"
             duration={0.3}
           />

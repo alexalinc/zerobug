@@ -52,16 +52,18 @@ const SERVICE_LINKS: FooterLink[] = [
   { label: "Web Development", href: "/servicii/web-development" },
   { label: "E-commerce", href: "/servicii/e-commerce" },
   { label: "Creare magazin online", href: "/servicii/creare-magazin-online" },
+  { label: "Creare website", href: "/servicii/creare-website" },
+  { label: "Mentenanță WordPress", href: "/servicii/mentenanta-wordpress" },
+  { label: "Google Ads tracking", href: "/servicii/google-ads-tracking" },
   { label: "API & Integrări", href: "/servicii/api-integrari" },
   { label: "Aplicații Mobile", href: "/servicii/aplicatii-mobile" },
-  { label: "Google Ads", href: "/servicii/google-ads-analytics" },
   { label: "WordPress", href: "/servicii/wordpress-woocommerce" },
   { label: "Servicii pe oraș", href: "/servicii/oras" },
 ];
 
 const FUTURE_LINKS: FooterLink[] = [
+  { label: "Case studies", href: "/portofoliu" },
   { label: "Blog", href: "#", soon: true, rotate: -3 },
-  { label: "Case studies", href: "#", soon: true, rotate: 3 },
   { label: "Open source", href: "#", soon: true, rotate: -3 },
 ];
 

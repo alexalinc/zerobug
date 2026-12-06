@@ -9,6 +9,7 @@ import {
 } from "@/lib/service-pages";
 import { CITIES, cityHubPath, cityServicePath } from "@/lib/cities";
 import { getLocalKeyword } from "@/lib/local-pages";
+import { getIntentForSpoke, intentHref } from "@/lib/seo-links";
 import { ServiceQuoteConfigurator } from "@/components/service-quote-configurator";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
 import {
@@ -53,7 +54,8 @@ export function ServiceLandingTemplate({ page, category }: Props) {
   const quoteHref = `#oferta`;
   const contactHref = `/contact?categorie=${encodeURIComponent(page.categorySlug)}&serviciu=${encodeURIComponent(page.name)}`;
   const localKw = localKeywordForPage(page);
-  const citySamples = CITIES.slice(0, 6);
+  const citySamples = CITIES;
+  const parentIntent = getIntentForSpoke(page);
 
   return (
     <main className="bg-zinc-950 text-white">
@@ -233,6 +235,23 @@ export function ServiceLandingTemplate({ page, category }: Props) {
             ))}
           </div>
         </section>
+
+        {parentIntent ? (
+          <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+            <h2 className="text-lg font-semibold text-white">
+              Pagină umbrelă: {parentIntent.name}
+            </h2>
+            <p className="mt-2 text-sm text-zinc-400">
+              Compară opțiunile și vezi orașele pe intent-ul comercial principal.
+            </p>
+            <Link
+              href={intentHref(parentIntent.slug)}
+              className="mt-4 inline-flex rounded-xl border border-[color:var(--brand)]/40 px-4 py-2 text-sm text-[color:var(--brand)] hover:bg-[color:var(--brand)]/10"
+            >
+              Vezi {parentIntent.name} →
+            </Link>
+          </section>
+        ) : null}
 
         {/* Related */}
         {related.length > 0 ? (

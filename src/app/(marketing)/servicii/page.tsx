@@ -1,10 +1,14 @@
+import Link from "next/link";
 import { ServicesCatalog } from "@/components/services-catalog";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
 import {
   JsonLd,
   breadcrumbSchema,
+  itemListSchema,
   webPageSchema,
 } from "@/components/json-ld";
+import { INTENT_PAGES } from "@/lib/intent-pages";
+import { intentHref } from "@/lib/seo-links";
 import { PAGE_SEO, pageMetadata } from "@/lib/page-seo";
 
 export const metadata = pageMetadata(PAGE_SEO.servicii);
@@ -19,6 +23,14 @@ export default function ServiciiPage() {
             name: `${PAGE_SEO.servicii.title} · ZeroBug`,
             description: PAGE_SEO.servicii.description,
             type: "CollectionPage",
+          }),
+          itemListSchema({
+            name: "Servicii populare ZeroBug",
+            path: "/servicii",
+            items: INTENT_PAGES.map((p) => ({
+              name: p.name,
+              path: intentHref(p.slug),
+            })),
           }),
           breadcrumbSchema([
             { name: "Acasă", path: "/" },
@@ -44,19 +56,22 @@ export default function ServiciiPage() {
             className="mt-3 max-w-2xl text-base leading-relaxed text-zinc-400 md:text-lg"
             duration={0.3}
           />
-          <div className="mt-6 flex flex-wrap gap-3">
-            <a
-              href="/servicii/creare-magazin-online"
-              className="inline-flex rounded-xl border border-white/15 px-4 py-2 text-sm text-zinc-200 hover:border-white/30"
-            >
-              Creare magazin online
-            </a>
-            <a
+          <div className="mt-6 flex flex-wrap gap-2">
+            {INTENT_PAGES.map((p) => (
+              <Link
+                key={p.slug}
+                href={intentHref(p.slug)}
+                className="inline-flex rounded-xl border border-white/15 px-3.5 py-1.5 text-sm text-zinc-200 hover:border-white/30"
+              >
+                {p.name}
+              </Link>
+            ))}
+            <Link
               href="/servicii/oras"
-              className="inline-flex rounded-xl border border-white/15 px-4 py-2 text-sm text-zinc-200 hover:border-white/30"
+              className="inline-flex rounded-xl border border-[color:var(--brand)]/40 px-3.5 py-1.5 text-sm text-[color:var(--brand)]"
             >
-              Servicii pe oraș
-            </a>
+              Pe oraș →
+            </Link>
           </div>
         </div>
       </div>

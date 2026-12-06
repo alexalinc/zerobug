@@ -2,8 +2,50 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
 import { FooterTapedDesign } from "@/components/ui/footer-taped-design";
+import { INTENT_PAGES } from "@/lib/intent-pages";
+import { intentHref } from "@/lib/seo-links";
 
 export { CategoryGrid } from "@/components/category-grid";
+
+export function IntentTeaser() {
+  return (
+    <section className="relative overflow-hidden bg-zinc-950 py-20 text-white">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(34,197,94,0.08),_transparent_60%)]" />
+      <div className="relative mx-auto max-w-6xl px-6">
+        <p className="text-sm font-medium tracking-wide text-[color:var(--brand)]">
+          Căutări populare
+        </p>
+        <TextGenerateEffect
+          as="h2"
+          words="De la creare magazin online la tracking Ads"
+          className="mt-3 max-w-2xl text-3xl font-semibold tracking-tight md:text-4xl"
+          duration={0.35}
+        />
+        <p className="mt-3 max-w-xl text-sm text-zinc-400 md:text-base">
+          Pagini dedicate pe intent comercial — alege direcția și cere ofertă.
+        </p>
+        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {INTENT_PAGES.map((p) => (
+            <Link
+              key={p.slug}
+              href={intentHref(p.slug)}
+              className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-zinc-300 transition-colors hover:border-[color:var(--brand)]/40 hover:text-white"
+            >
+              {p.name}
+            </Link>
+          ))}
+        </div>
+        <Link
+          href="/servicii/oras"
+          className="mt-6 inline-flex items-center gap-2 text-sm text-[color:var(--brand)] hover:underline"
+        >
+          Vezi și pe oraș
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+    </section>
+  );
+}
 
 export function SiteFooter() {
   return <FooterTapedDesign />;

@@ -9,6 +9,7 @@ import {
 import {
   getLocalPagesByCity,
   getRelatedLocalPages,
+  getSameKeywordOtherCities,
   type LocalServicePage,
 } from "@/lib/local-pages";
 import { getCategoryBySlug } from "@/lib/services";
@@ -186,9 +187,18 @@ export function LocalServiceLandingTemplate({
   const city = getCityBySlug(page.citySlug)!;
   const category = getCategoryBySlug(page.categorySlug);
   const related = getRelatedLocalPages(page, 4);
+  const otherCities = getSameKeywordOtherCities(page, 12);
   const image = page.image ?? "/images/logozerobug.png";
   const accent = category?.accent ?? "#22c55e";
   const contactHref = `/contact?oras=${encodeURIComponent(city.name)}&serviciu=${encodeURIComponent(page.name)}&categorie=${encodeURIComponent(page.categorySlug)}`;
+  const nationalLinks = [
+    page.nationalPath
+      ? { label: "Versiune națională", href: page.nationalPath }
+      : null,
+    page.spokePath && page.spokePath !== page.nationalPath
+      ? { label: "Detalii tehnice", href: page.spokePath }
+      : null,
+  ].filter(Boolean) as { label: string; href: string }[];
 
   return (
     <main className="bg-zinc-950 text-white">
@@ -251,14 +261,15 @@ export function LocalServiceLandingTemplate({
               >
                 Cere ofertă
               </a>
-              {page.nationalPath ? (
+              {nationalLinks.map((l) => (
                 <Link
-                  href={page.nationalPath}
+                  key={l.href}
+                  href={l.href}
                   className="inline-flex rounded-xl border border-white/15 px-5 py-2.5 text-sm text-zinc-200"
                 >
-                  Versiune națională
+                  {l.label}
                 </Link>
-              ) : null}
+              ))}
               <Link
                 href={contactHref}
                 className="inline-flex px-3 py-2.5 text-sm text-zinc-400 underline-offset-4 hover:underline"
@@ -349,6 +360,30 @@ export function LocalServiceLandingTemplate({
                   {r.name}
                 </Link>
               ))}
+            </div>
+          </section>
+        ) : null}
+        {otherCities.length > 0 ? (
+          <section>
+            <h2 className="text-xl font-semibold">
+              Același serviciu în alte orașe
+            </h2>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {otherCities.map((p) => (
+                <Link
+                  key={p.path}
+                  href={p.path}
+                  className="rounded-full border border-white/10 px-3.5 py-1.5 text-sm text-zinc-300 hover:border-[color:var(--brand)]/40 hover:text-white"
+                >
+                  {p.cityName}
+                </Link>
+              ))}
+              <Link
+                href="/servicii/oras"
+                className="rounded-full border border-white/10 px-3.5 py-1.5 text-sm text-[color:var(--brand)]"
+              >
+                Toate orașele →
+              </Link>
             </div>
           </section>
         ) : null}

@@ -4,8 +4,10 @@ export type LocalKeyword = {
   slug: string;
   name: string;
   categorySlug: string;
-  /** National spoke path when available */
+  /** Prefer money-intent umbrella when one exists */
   nationalPath?: string;
+  /** Optional detailed spoke (shown alongside nationalPath when different) */
+  spokePath?: string;
   image?: string;
   showMaintenanceCta?: boolean;
   /** Shared body; city strings are injected at build time */
@@ -37,6 +39,7 @@ export type LocalServicePage = {
   image?: string;
   showMaintenanceCta?: boolean;
   nationalPath?: string;
+  spokePath?: string;
   path: string;
 };
 

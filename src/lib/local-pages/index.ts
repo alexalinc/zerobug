@@ -41,6 +41,7 @@ function buildLocalPage(
     image: kw.image,
     showMaintenanceCta: kw.showMaintenanceCta,
     nationalPath: kw.nationalPath,
+    spokePath: kw.spokePath,
     path,
   };
 }
@@ -78,6 +79,16 @@ export function getRelatedLocalPages(
   return getLocalPagesByCity(page.citySlug)
     .filter((p) => p.slug !== page.slug)
     .slice(0, limit);
+}
+
+/** Same money keyword in other cities (for internal linking). */
+export function getSameKeywordOtherCities(
+  page: LocalServicePage,
+  limit = 8,
+): LocalServicePage[] {
+  return ALL_LOCAL_PAGES.filter(
+    (p) => p.slug === page.slug && p.citySlug !== page.citySlug,
+  ).slice(0, limit);
 }
 
 export { LOCAL_KEYWORDS, getLocalKeyword };
