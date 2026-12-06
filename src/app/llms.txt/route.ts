@@ -4,6 +4,7 @@ import { api } from "@convex/_generated/api";
 import {
   DEFAULT_LLMS_TXT,
   getSiteUrl,
+  isLlmsTemplateCurrent,
   renderLlmsTxt,
 } from "@/lib/seo";
 
@@ -17,9 +18,7 @@ async function loadLlmsTemplate(): Promise<string> {
     const client = new ConvexHttpClient(url);
     const doc = await client.query(api.seo.get, {});
     const stored = doc?.llmsTxt?.trim();
-    if (!stored) return DEFAULT_LLMS_TXT;
-    // Upgrade stale Convex templates (pre case-studies / incomplete placeholders)
-    if (!stored.includes("{{CASE_STUDY_LINKS}}")) {
+    if (!stored || !isLlmsTemplateCurrent(stored)) {
       return DEFAULT_LLMS_TXT;
     }
     return stored;

@@ -1,9 +1,9 @@
-import { SERVICE_CATEGORIES } from "@/lib/services";
+import { ISSUER_DEFAULTS, SERVICE_CATEGORIES } from "@/lib/services";
 import { ALL_SERVICE_PAGES, getServiceHref } from "@/lib/service-pages";
 import { CITIES, cityHubPath } from "@/lib/cities";
-import { ALL_LOCAL_PAGES } from "@/lib/local-pages";
+import { ALL_LOCAL_PAGES, LOCAL_KEYWORDS } from "@/lib/local-pages";
 import { INTENT_PAGES } from "@/lib/intent-pages";
-import { PORTFOLIO_ITEMS } from "@/lib/portfolio";
+import { PORTFOLIO_ITEMS, PORTFOLIO_MORE } from "@/lib/portfolio";
 
 export function getSiteUrl() {
   const fromEnv = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "");
@@ -95,6 +95,22 @@ export function getSitemapEntries(): SitemapEntry[] {
   ];
 }
 
+/** Placeholders that must exist for a stored Convex llms template to be current. */
+export const LLMS_REQUIRED_PLACEHOLDERS = [
+  "{{SITE_URL}}",
+  "{{SERVICE_LINKS}}",
+  "{{INTENT_LINKS}}",
+  "{{ALL_SERVICE_SPOKE_LINKS}}",
+  "{{CITY_LINKS}}",
+  "{{LOCAL_PAGE_LINKS}}",
+  "{{CASE_STUDY_LINKS}}",
+  "{{SITEMAP_URL_COUNT}}",
+] as const;
+
+export function isLlmsTemplateCurrent(template: string): boolean {
+  return LLMS_REQUIRED_PLACEHOLDERS.every((p) => template.includes(p));
+}
+
 export const DEFAULT_ROBOTS_TXT = `User-agent: *
 Allow: /
 
@@ -107,35 +123,68 @@ Sitemap: {{SITE_URL}}/sitemap.xml
 
 export const DEFAULT_LLMS_TXT = `# ZeroBug
 
-> Agenție IT din România: web development, e-commerce, API & integrări / batch-uri, mobile, Google Ads tracking și mentenanță WordPress / WooCommerce.
+> Agenție IT din România: web development, e-commerce, API & integrări / batch-uri, aplicații mobile, Google Ads tracking / analytics și mentenanță WordPress / WooCommerce.
 
-ZeroBug construiește și întreține produse digitale pentru companii — de la site-uri și magazine online la automatizări, tracking și abonamente de mentenanță cu facturare lunară.
+ZeroBug (brand al ${ISSUER_DEFAULTS.companyName}) construiește și întreține produse digitale pentru companii din România — site-uri, magazine online, automatizări, tracking Ads și abonamente de mentenanță cu facturare lunară.
 
-## Site
+## Despre
+
+- Brand: ${ISSUER_DEFAULTS.brandName}
+- Companie: ${ISSUER_DEFAULTS.companyName}
+- CUI: ${ISSUER_DEFAULTS.cui}
+- Reg. Com.: ${ISSUER_DEFAULTS.regCom}
+- Adresă: ${ISSUER_DEFAULTS.address}, România
+- Telefon: ${ISSUER_DEFAULTS.phone}
+- Email: ${ISSUER_DEFAULTS.email}
+- Limbă site: română (ro-RO)
+- Zona deservită: România (livrare remote; pagini locale pe orașe majore)
+- Despre: {{SITE_URL}}/despre
+
+## Ce oferim
+
+- Creare website (prezentare, corporate, WordPress, Next.js, redesign)
+- Creare / migrare / optimizare magazin online (WooCommerce, Shopify, custom)
+- API & integrări (ERP/CRM, curieri, SmartBill, sync stocuri, batch-uri)
+- Aplicații mobile (iOS, Android, Flutter)
+- Google Ads conversion tracking, GA4, GTM, Enhanced Conversions, POAS
+- Mentenanță WordPress / WooCommerce (update-uri, backup, securitate, support) — estimare: {{SITE_URL}}/mentenanta
+- Capabilități adiționale: ${PORTFOLIO_MORE.join("; ")}
+
+## Pagini principale
 
 - Home: {{SITE_URL}}/
-- Servicii: {{SITE_URL}}/servicii
-- Servicii pe oraș: {{SITE_URL}}/servicii/oras
+- Catalog servicii: {{SITE_URL}}/servicii
+- Servicii pe oraș (index): {{SITE_URL}}/servicii/oras
 - Mentenanță: {{SITE_URL}}/mentenanta
 - Portofoliu: {{SITE_URL}}/portofoliu
 - Despre: {{SITE_URL}}/despre
-- Contact: {{SITE_URL}}/contact
+- Contact / ofertă: {{SITE_URL}}/contact
+- Termeni și condiții: {{SITE_URL}}/termeni
+- Politica de confidențialitate: {{SITE_URL}}/politica-confidentialitate
 
 ## Categorii servicii
 
 {{SERVICE_LINKS}}
 
-## Intent / money keywords
+## Intent / money keywords (pagini umbrelă)
 
 {{INTENT_LINKS}}
 
-## Exemple pagini serviciu
+## Toate paginile de serviciu (spokes)
 
-{{SERVICE_SPOKE_LINKS}}
+{{ALL_SERVICE_SPOKE_LINKS}}
 
-## Orașe
+## Orașe (hub-uri locale)
 
 {{CITY_LINKS}}
+
+## Keyword-uri locale acoperite
+
+{{LOCAL_KEYWORD_LIST}}
+
+## Pagini locale (serviciu × oraș)
+
+{{LOCAL_PAGE_LINKS}}
 
 ## Case studies
 
@@ -143,13 +192,17 @@ ZeroBug construiește și întreține produse digitale pentru companii — de la
 
 ## Contact
 
-- Email: contact@zerobug.ro
+- Email: ${ISSUER_DEFAULTS.email}
+- Telefon: ${ISSUER_DEFAULTS.phone}
+- Formular: {{SITE_URL}}/contact
 - Site: {{SITE_URL}}
 
-## Optional
+## Pentru crawlere / agenți
 
-- Sitemap: {{SITE_URL}}/sitemap.xml
+- Sitemap ({{SITEMAP_URL_COUNT}} URL-uri publice indexabile): {{SITE_URL}}/sitemap.xml
 - Robots: {{SITE_URL}}/robots.txt
+- Acest fișier: {{SITE_URL}}/llms.txt
+- Nu indexăm: /admin, /api/*, /mentenanta/success
 `;
 
 export function renderRobotsTxt(
@@ -159,41 +212,79 @@ export function renderRobotsTxt(
   return template.replaceAll("{{SITE_URL}}", siteUrl).trim() + "\n";
 }
 
+function truncate(text: string, max = 140): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, max - 1).trimEnd()}…`;
+}
+
 export function renderLlmsTxt(
   template: string,
   siteUrl = getSiteUrl(),
 ): string {
   const serviceLinks = SERVICE_CATEGORIES.map(
-    (c) => `- ${c.title}: ${siteUrl}/servicii/${c.slug}`,
+    (c) =>
+      `- ${c.title}: ${siteUrl}/servicii/${c.slug}\n  ${truncate(c.description, 160)}`,
   ).join("\n");
 
-  const spokeLinks = ALL_SERVICE_PAGES.filter(
+  const intentLinks = INTENT_PAGES.map(
+    (p) =>
+      `- ${p.name}: ${siteUrl}/servicii/${p.slug}\n  ${truncate(p.seoDescription, 160)}`,
+  ).join("\n");
+
+  // Keep legacy placeholder working if an old custom template still uses it
+  const legacySpokeSample = ALL_SERVICE_PAGES.filter(
     (p) => p.categorySlug === "web-development",
   )
     .slice(0, 8)
     .map((p) => `- ${p.name}: ${siteUrl}${getServiceHref(p)}`)
     .join("\n");
 
-  const intentLinks = INTENT_PAGES.map(
-    (p) => `- ${p.name}: ${siteUrl}/servicii/${p.slug}`,
-  ).join("\n");
+  const allSpokeLinks = SERVICE_CATEGORIES.map((cat) => {
+    const spokes = ALL_SERVICE_PAGES.filter((p) => p.categorySlug === cat.slug);
+    const lines = spokes
+      .map((p) => `  - ${p.name}: ${siteUrl}${getServiceHref(p)}`)
+      .join("\n");
+    return `### ${cat.title} (${spokes.length})\n${lines}`;
+  }).join("\n\n");
 
   const cityLinks = CITIES.map(
-    (c) => `- ${c.name}: ${siteUrl}${cityHubPath(c.slug)}`,
+    (c) =>
+      `- ${c.name} (județ ${c.county}): ${siteUrl}${cityHubPath(c.slug)}`,
   ).join("\n");
 
-  const caseStudyLinks = PORTFOLIO_ITEMS.map(
-    (p) => `- ${p.title}: ${siteUrl}/portofoliu/${p.slug}`,
+  const localKeywordList = LOCAL_KEYWORDS.map(
+    (k) =>
+      `- ${k.name} (slug: ${k.slug}) → național: ${siteUrl}${k.nationalPath ?? `/servicii/${k.slug}`}`,
   ).join("\n");
+
+  const localPageLinks = CITIES.map((city) => {
+    const pages = ALL_LOCAL_PAGES.filter((p) => p.citySlug === city.slug);
+    const lines = pages
+      .map((p) => `  - ${p.name}: ${siteUrl}${p.path}`)
+      .join("\n");
+    return `### ${city.name} (${pages.length})\n${lines}`;
+  }).join("\n\n");
+
+  const caseStudyLinks = PORTFOLIO_ITEMS.map(
+    (p) =>
+      `- ${p.title} (${p.category}): ${siteUrl}/portofoliu/${p.slug}\n  Live: ${p.url}\n  ${truncate(p.description, 180)}`,
+  ).join("\n");
+
+  const urlCount = String(getSitemapEntries().length);
 
   return (
     template
       .replaceAll("{{SITE_URL}}", siteUrl)
       .replaceAll("{{SERVICE_LINKS}}", serviceLinks)
-      .replaceAll("{{SERVICE_SPOKE_LINKS}}", spokeLinks)
+      .replaceAll("{{SERVICE_SPOKE_LINKS}}", legacySpokeSample)
+      .replaceAll("{{ALL_SERVICE_SPOKE_LINKS}}", allSpokeLinks)
       .replaceAll("{{INTENT_LINKS}}", intentLinks)
       .replaceAll("{{CITY_LINKS}}", cityLinks)
+      .replaceAll("{{LOCAL_KEYWORD_LIST}}", localKeywordList)
+      .replaceAll("{{LOCAL_PAGE_LINKS}}", localPageLinks)
       .replaceAll("{{CASE_STUDY_LINKS}}", caseStudyLinks)
+      .replaceAll("{{SITEMAP_URL_COUNT}}", urlCount)
       .trim() + "\n"
   );
 }
