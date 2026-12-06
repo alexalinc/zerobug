@@ -10,6 +10,7 @@ import { PortfolioTeaser } from "@/components/portfolio-grid";
 import { TechBentoGrid } from "@/components/tech-bento-grid";
 import { StatsTicker } from "@/components/stats-ticker";
 import { CodeThinking } from "@/components/code-thinking";
+import { SecurityAttacksDemo } from "@/components/security-attacks-demo";
 import { FAQ } from "@/components/ui/faq-tabs";
 import { FAQ_CATEGORIES, FAQ_DATA, getAllFaqItems } from "@/lib/faq";
 import {
@@ -38,6 +39,7 @@ export default function HomePage() {
       <StatsTicker />
       <TechBentoGrid />
       <CodeThinking />
+      <SecurityAttacksDemo />
       <ClientFeedback />
       <PortfolioTeaser />
       <IntentTeaser />
