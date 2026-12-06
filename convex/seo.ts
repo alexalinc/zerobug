@@ -12,37 +12,70 @@ Disallow: /mentenanta/success
 Sitemap: {{SITE_URL}}/sitemap.xml
 `;
 
+/** Keep placeholders in sync with src/lib/seo.ts DEFAULT_LLMS_TXT */
 const DEFAULT_LLMS = `# ZeroBug
 
-> Agenție IT din România: web development, e-commerce, API & integrări / batch-uri, mobile, Google Ads tracking și mentenanță WordPress / WooCommerce.
+> Agenție IT din România: web development, e-commerce, API & integrări / batch-uri, aplicații mobile, Google Ads tracking / analytics și mentenanță WordPress / WooCommerce.
 
-ZeroBug construiește și întreține produse digitale pentru companii — de la site-uri și magazine online la automatizări, tracking și abonamente de mentenanță cu facturare lunară.
+ZeroBug (brand al SC AXP GLOBAL RETAIL SRL) construiește și întreține produse digitale pentru companii din România — site-uri, magazine online, automatizări, tracking Ads și abonamente de mentenanță cu facturare lunară.
 
-## Site
+## Despre
+
+- Brand: ZeroBug
+- Companie: SC AXP GLOBAL RETAIL SRL
+- CUI: RO48715417
+- Reg. Com.: J2023001304021
+- Adresă: Str. Principala nr. 1290, România
+- Telefon: 0773319554
+- Email: contact@zerobug.ro
+- Limbă site: română (ro-RO)
+- Zona deservită: România (livrare remote; pagini locale pe orașe majore)
+- Despre: {{SITE_URL}}/despre
+
+## Ce oferim
+
+- Creare website (prezentare, corporate, WordPress, Next.js, redesign)
+- Creare / migrare / optimizare magazin online (WooCommerce, Shopify, custom)
+- API & integrări (ERP/CRM, curieri, SmartBill, sync stocuri, batch-uri)
+- Aplicații mobile (iOS, Android, Flutter)
+- Google Ads conversion tracking, GA4, GTM, Enhanced Conversions, POAS
+- Mentenanță WordPress / WooCommerce — estimare: {{SITE_URL}}/mentenanta
+
+## Pagini principale
 
 - Home: {{SITE_URL}}/
-- Servicii: {{SITE_URL}}/servicii
-- Servicii pe oraș: {{SITE_URL}}/servicii/oras
+- Catalog servicii: {{SITE_URL}}/servicii
+- Servicii pe oraș (index): {{SITE_URL}}/servicii/oras
 - Mentenanță: {{SITE_URL}}/mentenanta
 - Portofoliu: {{SITE_URL}}/portofoliu
 - Despre: {{SITE_URL}}/despre
-- Contact: {{SITE_URL}}/contact
+- Contact / ofertă: {{SITE_URL}}/contact
+- Termeni și condiții: {{SITE_URL}}/termeni
+- Politica de confidențialitate: {{SITE_URL}}/politica-confidentialitate
 
 ## Categorii servicii
 
 {{SERVICE_LINKS}}
 
-## Intent / money keywords
+## Intent / money keywords (pagini umbrelă)
 
 {{INTENT_LINKS}}
 
-## Exemple pagini serviciu
+## Toate paginile de serviciu (spokes)
 
-{{SERVICE_SPOKE_LINKS}}
+{{ALL_SERVICE_SPOKE_LINKS}}
 
-## Orașe
+## Orașe (hub-uri locale)
 
 {{CITY_LINKS}}
+
+## Keyword-uri locale acoperite
+
+{{LOCAL_KEYWORD_LIST}}
+
+## Pagini locale (serviciu × oraș)
+
+{{LOCAL_PAGE_LINKS}}
 
 ## Case studies
 
@@ -51,12 +84,16 @@ ZeroBug construiește și întreține produse digitale pentru companii — de la
 ## Contact
 
 - Email: contact@zerobug.ro
+- Telefon: 0773319554
+- Formular: {{SITE_URL}}/contact
 - Site: {{SITE_URL}}
 
-## Optional
+## Pentru crawlere / agenți
 
-- Sitemap: {{SITE_URL}}/sitemap.xml
+- Sitemap ({{SITEMAP_URL_COUNT}} URL-uri publice indexabile): {{SITE_URL}}/sitemap.xml
 - Robots: {{SITE_URL}}/robots.txt
+- Acest fișier: {{SITE_URL}}/llms.txt
+- Nu indexăm: /admin, /api/*, /mentenanta/success
 `;
 
 const seoDoc = v.object({
