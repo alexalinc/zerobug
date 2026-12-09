@@ -420,7 +420,7 @@ export const sendAccountingEmail = internalAction({
     const to: string =
       (typeof issuer?.accountingEmail === "string" &&
         issuer.accountingEmail.trim()) ||
-      "alexalincatrinoiu@gmail.com";
+      "contact@zerobug.ro";
 
     const ids = invoices.map((inv) => inv._id);
 

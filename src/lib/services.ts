@@ -225,6 +225,8 @@ export function withVat(net: number) {
   return { net, vat, gross };
 }
 
+/** Public company profile only — never put IBAN / bank / private inboxes here
+ *  (this module is imported by client components and ships in the browser bundle). */
 export const ISSUER_DEFAULTS = {
   companyName: "SC AXP GLOBAL RETAIL SRL",
   cui: "RO48715417",
@@ -232,8 +234,5 @@ export const ISSUER_DEFAULTS = {
   address: "Str. Principala nr. 1290",
   phone: "0773319554",
   email: "contact@zerobug.ro",
-  bank: "TRANSILVANIA",
-  iban: "RO21BTRLRONCRT0CN2566601",
-  invoiceSeries: "ZB",
   brandName: "ZeroBug",
 };
