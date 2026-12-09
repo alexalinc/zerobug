@@ -8,6 +8,8 @@ import {
 } from "./_generated/server";
 import { requireAdminSession } from "./lib/adminGate";
 
+/** Fallback issuer profile for empty DB. Banking + private inboxes must be set
+ *  in Admin → Setări (do not hardcode IBAN / personal emails in the public repo). */
 const issuerDefaults = {
   key: "issuer" as const,
   companyName: "SC AXP GLOBAL RETAIL SRL",
@@ -16,12 +18,12 @@ const issuerDefaults = {
   address: "Str. Principala nr. 1290",
   phone: "0773319554",
   email: "contact@zerobug.ro",
-  bank: "TRANSILVANIA",
-  iban: "RO21BTRLRONCRT0CN2566601",
+  bank: "",
+  iban: "",
   invoiceSeries: "ZB",
   invoiceNextNumber: 1,
   brandName: "ZeroBug",
-  accountingEmail: "alexalincatrinoiu@gmail.com",
+  accountingEmail: "contact@zerobug.ro",
   githubRepoUrl: "https://github.com/alexalinc/zerobug",
   vercelDashboardUrl: "",
 };
@@ -238,6 +240,7 @@ async function seedIssuerAndPlans(ctx: MutationCtx) {
       invoiceNextNumber?: number;
     } = {};
     // Migrate empty / previous accounting inbox to the current default.
+    // Configured addresses (including private ones set in Admin) are left alone.
     if (
       !existing.accountingEmail ||
       existing.accountingEmail === "exactexpert@yahoo.com"

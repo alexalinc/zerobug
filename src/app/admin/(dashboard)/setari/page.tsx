@@ -67,7 +67,7 @@ function SetariPageInner() {
     invoiceSeries: "ZB",
     invoiceNextNumber: "1",
     brandName: "ZeroBug",
-    accountingEmail: "alexalincatrinoiu@gmail.com",
+    accountingEmail: "contact@zerobug.ro",
     githubRepoUrl: "",
     vercelDashboardUrl: "",
   });
@@ -127,7 +127,7 @@ function SetariPageInner() {
         invoiceNextNumber: String(issuer.invoiceNextNumber ?? 1),
         brandName: issuer.brandName,
         accountingEmail:
-          issuer.accountingEmail || "alexalincatrinoiu@gmail.com",
+          issuer.accountingEmail || "contact@zerobug.ro",
         githubRepoUrl: issuer.githubRepoUrl || "",
         vercelDashboardUrl: issuer.vercelDashboardUrl || "",
       });
@@ -365,7 +365,7 @@ function SetariPageInner() {
             {key === "accountingEmail" ? (
               <p className="text-[11px] text-zinc-500">
                 Copie BCC la fiecare factură trimisă (automate +
-                manuale), ex. alexalincatrinoiu@gmail.com.
+                manuale), ex. contact@zerobug.ro.
               </p>
             ) : null}
           </div>
